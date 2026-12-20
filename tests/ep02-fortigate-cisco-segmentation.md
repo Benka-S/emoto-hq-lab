@@ -99,3 +99,49 @@ Po4         10,99          (IT Ops & Sec Lab — MGMT + SEC-AUDIT only)
 - DHCP Snooping enabled with `Port-channelX` trusted (`Gi0/3` toward `WIN-DC01` trusted on `SW-CORE-01`).
 - Dynamic ARP Inspection (DAI) `Enabled / Active` on all client VLANs (`30, 40, 60, 70, 80, 99`).
 - `PortFast`, `BPDU Guard`, and `Port-Security (maximum 2, violation restrict)` active on all workstation ports; all unused ports shut down in `VLAN 999 BLACKHOLE`.
+
+---
+
+## 3. Full Enterprise Protocols Added & Verified Live (OSPF Area 0, SNMPv3 AuthPriv, Syslog, NTP, LLDP, AAA)
+
+### A. Triple-Vendor OSPF Area 0 (`OPNsense FRR 10.10.255.1` ↔ `FortiGate 7.2.4 10.10.255.2` ↔ `Cisco IOSv 15.9 10.10.255.3`)
+```text
+FGT-FW01 # get router info ospf neighbor
+Neighbor ID     Pri   State           Dead Time   Address         Interface
+10.10.255.1       1   Full/DR         00:00:38    10.10.0.1       port1   (OPNsense-EDGE FRR)
+10.10.255.3       1   Full/DR         00:00:36    10.10.1.2       port2   (Cisco R-CORE-01)
+
+FGT-FW01 # get router info routing-table ospf
+O  10.10.10.0/24  [110/2]  via 10.10.1.2, port2
+O  10.10.20.0/24  [110/2]  via 10.10.1.2, port2
+O  10.10.30.0/24  [110/2]  via 10.10.1.2, port2
+O  10.10.40.0/24  [110/2]  via 10.10.1.2, port2
+O  10.10.60.0/24  [110/2]  via 10.10.1.2, port2
+O  10.10.70.0/24  [110/2]  via 10.10.1.2, port2
+O  10.10.80.0/24  [110/2]  via 10.10.1.2, port2
+O  10.10.99.0/24  [110/2]  via 10.10.1.2, port2
+O  10.10.170.0/24 [110/2]  via 10.10.1.2, port2
+O  172.31.1.0/30  [110/11] via 10.10.0.1, port1  (WireGuard ISP1 VPN)
+O  172.31.2.0/30  [110/51] via 10.10.0.1, port1  (WireGuard ISP2 VPN)
+
+R-CORE-01# show ip ospf neighbor
+10.10.255.2       1   FULL/BDR        00:00:39    10.10.1.1       GigabitEthernet0/0
+
+R-CORE-01# show ip route ospf
+O  10.10.0.0/24   [110/2]  via 10.10.1.1, GigabitEthernet0/0
+O  10.10.150.0/24 [110/2]  via 10.10.1.1, GigabitEthernet0/0
+O  172.31.1.0/30  [110/12] via 10.10.1.1, GigabitEthernet0/0
+O  172.31.2.0/30  [110/52] via 10.10.1.1, GigabitEthernet0/0
+```
+- **Passive-Interface Hardening:** `passive-interface default` + `no passive-interface Gi0/0` on `R-CORE-01`; `set passive-interface "port3"` on `FGT-FW01` (zero OSPF hellos leaked into DMZ or employee VLANs!).
+
+### B. SNMPv3 AuthPriv (SHA + AES-128), Centralized Syslog, NTP, LLDP & SSH Brute-Force Guard
+```text
+R-CORE-01# show snmp user
+User name: mon_checkmk
+storage-type: nonvolatile   active   access-list: ACL_SNMP_MON (permit 10.10.20.100)
+Authentication Protocol: SHA
+Privacy Protocol: AES128
+Group-name: NOC_RO
+```
+- Applied uniformly across `FGT-FW01`, `R-CORE-01`, `SW-CORE-01`, `SW-CORP-01`, `SW-ENG-01`, `SW-WKSHP-01`, and `SW-IT-SEC-01`, with `logging host 10.10.20.100`, `ntp server`, `lldp run`, and `login block-for 120 attempts 3 within 60`.
