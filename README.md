@@ -12,8 +12,8 @@
 | Episode | Focus | Status | Key Deliverables |
 |---|---|---|---|
 | **EP.01** | **Dual-ISP Edge Router (`OPNsense 26.7`)** | **LIVE ✓** | Active-Standby Failover (`dpinger` + Monit), Weighted LB 70/30, SD-WAN SLA, VLAN PBR, Dual WireGuard + OSPF, FRR eBGP (`AS 65100`) |
-| **EP.02** | Perimeter NGFW & DMZ (`FortiGate 7.2.4`) | Planned | 3-Zone Segmentation (`WAN / DMZ / LAN`), IPS/WebFilter, Isolated Debian Web/Voice-AI DMZ |
-| **EP.03** | Cisco Core & Access (`IOSv` + `5× IOSvL2`) | Planned | 14 VLANs, Inter-VLAN Routing, `4× 2-Link LACP (Po1–Po4)`, RSTP Root, Port-Security, DHCP Snooping & DAI |
+| **EP.02** | **Perimeter NGFW & DMZ (`FortiGate 7.2.4`)** | **LIVE ✓** | 3-Zone NGFW (`Edge / Core / DMZ`), VIP 80/443, No Double-NAT, Isolated Debian Web/Voice-AI DMZ |
+| **EP.03** | **Cisco Core & Access (`IOSv` + `5× IOSvL2`)** | **LIVE ✓** | 9 Internal VLANs, East-West ACLs, `4× 2-Link LACP (Po1–Po4)`, RSTP Root, Trunk Pruning, Port-Security, DHCP Snooping & DAI |
 | **EP.04** | Windows Enterprise (`Server 2022` + `Win10 LTSC`) | Planned | Active Directory (`AD DS`), DNS/DHCP, Hardened GPOs, AD CS, Mass OS Deployment (`WDS / PXE`) |
 | **EP.05** | NOC Monitoring, Automation & Backup | Planned | `Checkmk` SNMP/Agent Monitoring, `n8n` Alert Pipelines, Samba/NFS NAS (`3-2-1` Backups) |
 | **EP.06** | Purple-Team Security Audit (`Kali Linux`) | Planned | Internal Attack Simulation → Detection → Hardening & Alert Verification |
@@ -31,11 +31,20 @@ emoto-hq-lab/
 ├── docs/
 │   └── ARCHITECTURE_DECISIONS.md       # ADR-001 through ADR-007 + 16 GB RAM Staged Boot Waves
 ├── configs/
-│   └── edge/
-│       ├── opnsense-edge-frr.conf      # Sanitized FRR config (OSPF Area 0 + eBGP AS 65100 + BFD)
-│       └── setup-host-wan.sh           # Linux host Dual-ISP TAP + NAT masquerade script
+│   ├── edge/
+│   │   ├── opnsense-edge-frr.conf      # Sanitized FRR config (OSPF Area 0 + eBGP AS 65100 + BFD)
+│   │   └── setup-host-wan.sh           # Linux host Dual-ISP TAP + NAT masquerade script
+│   ├── firewall/
+│   │   └── fgt-fw01.conf               # FortiGate 7.2.4 3-Zone NGFW (VIPs, 3 policies, no double-NAT)
+│   ├── dmz/
+│   │   └── srv-web-ai-netplan.yaml     # Isolated DMZ Debian 13 Web/Voice-AI static network config
+│   └── cisco/
+│       ├── r-core-01.cfg               # Cisco IOSv ROAS (9 VLANs), DHCP Relay & 6 East-West ACLs
+│       ├── sw-core-01.cfg              # Cisco IOSvL2 RSTP Root Bridge, 4x LACP (Po1-Po4), Root Guard
+│       └── sw-floor-switches.cfg       # 4x Hardened Floor Switches (DAI, DHCP Snooping, Port-Security)
 └── tests/
-    └── ep01-dual-isp-failover.md       # Episode 01 verification matrix & engineering takeaways
+    ├── ep01-dual-isp-failover.md       # Episode 01 verification matrix & engineering takeaways
+    └── ep02-fortigate-cisco-segmentation.md  # Episode 02 & 03 live CLI proofs & security matrix
 ```
 
 ---
