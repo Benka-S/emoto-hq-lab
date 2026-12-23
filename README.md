@@ -87,3 +87,13 @@ Full details in [`tests/iosv-throughput-benchmark.md`](tests/iosv-throughput-ben
 - **Through Cisco `IOSvL2 20200929`:** **`2.20 Mbits/sec`** (`328` retransmits)
 
 *Takeaway:* `IOSv` / `IOSvL2` are great for control-plane protocol labs (`OSPF`, `HSRPv2`, `LACP`, `STP`, `SNMPv3`), while uncapped platforms (`OPNsense`, `VyOS`, `FRRouting`, `Open vSwitch`) should handle high-throughput data-plane traffic.
+
+---
+
+## Engineering Decisions & Open-Source Migration Roadmap
+
+Read the full decision log and next-episode plan in **[`docs/PHASE_02_DECISIONS_AND_ROADMAP.md`](docs/PHASE_02_DECISIONS_AND_ROADMAP.md)**:
+1. **Full Open-Source Network Rebuild:** Replace ~2 Mbps Cisco `IOSv`/`IOSvL2` with uncapped **Open vSwitch (OVS)**, **FRR / VyOS**, and **OPNsense** so upcoming **WAF**, **SIEM**, and server workloads run realistically.
+2. **AD DS & Backup:** Configure **Windows Server 2022** (`AD DS`, `DNS`, `DHCP`, `GPO`) + dedicated backup server.
+3. **Hardened DMZ:** Build a security-first DMZ with strict segmentation, **WAF**, and **SIEM** visibility.
+4. **Decentralized 3-Tier Web App in the DMZ:** Host **`React`**, **`Node.js`**, and **`Python (Flask/FastAPI) + MySQL`** on 3 separate servers for team separation, resilience/backup, and dedicated compute.
