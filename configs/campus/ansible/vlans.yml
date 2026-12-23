@@ -1,0 +1,94 @@
+---
+# Ansible-driven VLAN database (VTP transparent / off) for my_company Cisco switches.
+# Replaces VTP propagation as the source of truth for the 8 VLANs: every switch
+# carries the identical local VLAN DB, so no VTP revision can wipe a switch.
+#
+# Usage:
+#   ansible-playbook -i inventory.ini vlans.yml
+#
+# Example inventory.ini (SSH to the switches' Vlan10 management IPs):
+#   [cisco_switches]
+#   CORE-SW1      ansible_host=10.10.20.1
+#   CORE-SW2      ansible_host=10.10.20.11
+#   DIST-DC-SW1   ansible_host=10.10.20.2
+#   DIST-CORP-SW1 ansible_host=10.10.20.4
+#   ACC-OFFICE-SW1 ansible_host=10.10.20.5
+#   ACC-WIFI-SW1  ansible_host=10.10.20.6
+#   SW-RD-ENG     ansible_host=10.10.20.7
+#   SW-DEV        ansible_host=10.10.20.8
+#   SW-DMZ        ansible_host=10.10.20.9
+#
+#   [cisco_switches:vars]
+#   ansible_network_os=cisco.ios.ios
+#   ansible_connection=network_cli
+#   ansible_user=admin
+#   ansible_password=<LAB_PASSWORD>
+#   ansible_become=yes
+#   ansible_become_method=enable
+#   ansible_become_password=<LAB_PASSWORD>
+#
+# Requires collections: cisco.ios (ansible-galaxy collection install cisco.ios)
+- name: Enforce VTP transparent + 8 named VLANs on Cisco switches
+  hosts: cisco_switches
+  gather_facts: false
+
+  vars:
+    vtp_domain: MY_COMPANY
+    vlans:
+      - { id: 10, name: IT_MGMT }
+      - { id: 20, name: SERVERS_DC }
+      - { id: 30, name: EXEC_FIN_HR }
+      - { id: 35, name: SALES_MKTG }
+      - { id: 40, name: CAD }
+      - { id: 50, name: ELEC_BMS }
+      - { id: 60, name: DEV }
+      - { id: 70, name: QA }
+
+  tasks:
+    - name: Disable VTP propagation (transparent mode)
+      cisco.ios.ios_config:
+        lines:
+          - vtp domain {{ vtp_domain }}
+          - vtp mode transparent
+
+    - name: Create / rename the 8 VLANs
+      cisco.ios.ios_config:
+        lines:
+          - vlan {{ item.id }}
+          - name {{ item.name }}
+        parents: "vlan {{ item.id }}"
+      loop: "{{ vlans }}"
+      loop_control:
+        label: "{{ item.id }} {{ item.name }}"
+
+    - name: Save running config
+      cisco.ios.ios_config:
+        save_when: modified
+
+# ---------------------------------------------------------------------------
+# OPTIONAL VTP v3 ALTERNATIVE (instead of transparent + Ansible)
+# Uncomment and use ONLY if you want VTP v3 on IOSvL2. Run `vtp primary` in
+# privileged EXEC on CORE-SW1 after applying the config (only the primary
+# server may modify the VLAN database in VTP v3).
+# Caveat: VTP propagation is unreliable in some GNS3 IOSvL2 images; the
+# transparent + Ansible approach above is deterministic in this lab.
+# ---------------------------------------------------------------------------
+# - name: VTP v3 (optional)
+#   hosts: cisco_switches
+#   gather_facts: false
+#   tasks:
+#     - name: Configure VTP v3 on all switches
+#       cisco.ios.ios_config:
+#         lines:
+#           - vtp domain MY_COMPANY
+#           - vtp version 3
+#           - vtp password <LAB_PASSWORD> hidden
+#           - vtp mode server
+#     - name: Elect CORE-SW1 as VTP v3 primary
+#       hosts: CORE-SW1
+#       tasks:
+#         - name: vtp primary
+#           cisco.ios.ios_command:
+#             commands:
+#               - enable
+#               - vtp primary

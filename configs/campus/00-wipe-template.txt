@@ -1,0 +1,54 @@
+================================================================================
+WIPE + APPLY QUICK REFERENCE  (my_company - L3 core / HSRP / /30 OSPF)
+================================================================================
+
+APPLY ORDER (start at DIST-DC-SW1; no VTP server primary required):
+ 1. DIST-DC-SW1.cfg        <- start here (DC distribution, MON-1, Servers, SAN)
+ 2. DIST-CORP-SW1.cfg
+ 3. ACC-OFFICE-SW1.cfg
+ 4. ACC-WIFI-SW1.cfg
+ 5. SW-RD-ENG.cfg
+ 6. SW-DEV.cfg
+ 7. SW-DMZ.cfg
+ 8. SAN-BACKUP-SW1.cfg     <- Arista EOS (local VLANs, no VTP)
+ 9. CORE-SW1.cfg           <- L3 core #1: 8 SVIs + HSRPv2, /30 OSPF, DHCP server
+10. CORE-SW2.cfg           <- L3 core #2: 8 SVIs + HSRPv2, /30 OSPF, LACP Po1 peer
+11. R1.cfg                 <- pure L3 edge: /30 OSPF P2P x2 + transit to OPNsense
+12. OPNsense.txt           <- runbook (dual-WAN LB/failover + OSPF + SNMP)
+
+VTP: transparent on every Cisco switch; VLAN DB is pushed by ansible/vlans.yml
+     (VTP v3 optional alternative documented there). No VTP-primary step needed.
+DTP: enabled on Cisco trunks (no switchport nonegotiate).
+Gateways: HSRPv2 VIP <subnet>.254 on CORE-SW1/CORE-SW2 SVIs.
+
+Cisco IOSvL2 / IOSv - wipe before pasting <name>.cfg:
+--------------------------------------------------------------------------------
+enable
+terminal length 0
+write erase
+delete flash:vlan.dat        (confirm; "File not found" is OK)
+delete flash0:vlan.dat       (confirm; "File not found" is OK)
+reload                       (confirm)
+... wait for "Press RETURN to get started!" ...
+<press RETURN>
+... wait for "Switch>" ...
+< paste the entire <name>.cfg file >
+--------------------------------------------------------------------------------
+R1 (IOSv router) does not have vlan.dat; ignore "File not found".
+The .cfg already begins with "enable / terminal length 0 / configure terminal /
+no logging console" and ends with "logging console warnings / end / write memory".
+
+Arista vEOS (SAN-BACKUP-SW1) - wipe before pasting SAN-BACKUP-SW1.cfg:
+--------------------------------------------------------------------------------
+enable
+write erase
+reload                       (confirm)
+... wait for login prompt, log in as admin / <LAB_PASSWORD> ...
+configure terminal
+< paste SAN-BACKUP-SW1.cfg >
+--------------------------------------------------------------------------------
+
+Credentials (all devices): admin / <LAB_PASSWORD>, enable <LAB_PASSWORD>
+SNMP: v2c RO "<SNMP_COMMUNITY>" (+ v3 NOC_RO admin / SHA+AES <LAB_PASSWORD>) -> 10.10.20.100
+No ACLs configured (per request). BRANCH-R1 and FW-INT-FGT untouched (per request).
+================================================================================

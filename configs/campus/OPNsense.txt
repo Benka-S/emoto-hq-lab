@@ -1,0 +1,108 @@
+# OPNsense 26.7 - Perimeter Firewall / Dual-WAN Edge
+# Project: my_company | Lab credentials: root / opnsense (SSH menu -> 8 = Shell)
+# Interfaces seen in the lab:
+#   vtnet0  WAN   -> ISP1  192.168.122.10/24  gw 192.168.122.1  (virbr0)
+#   vtnet1  WAN2  -> ISP2  192.168.123.20/24  gw 192.168.123.1  (tap-wan2)
+#   vtnet2  LAN   -> R1 Gi0/0  10.10.10.1/24
+#   vtnet3  OPT1  -> BRANCH-R1 ether1 (unused for now; no VPN per request)
+#
+# =============================================================================
+# A. INITIAL / WIPE STATE (run once from shell if rebuilding)
+# =============================================================================
+# rm -f /conf/config.xml && reboot        # WARNING: destroys all OPNsense config
+# On first-boot console assign: WAN=vtnet0, LAN=vtnet2, then add WAN2=vtnet1
+# in Interfaces > Assignments. Keep LAN 10.10.10.1/24 (no DHCP on LAN - R1 owns it).
+
+# =============================================================================
+# B. DUAL-WAN LOAD BALANCING + FAILOVER (GUI: System > Gateways > Group)
+# =============================================================================
+# 1) System > Gateways > Configuration:
+#      WAN_GW   : 192.168.122.1  (interface WAN,  monitor 192.168.122.1)
+#      WAN2_GW  : 192.168.123.1  (interface WAN2, monitor 192.168.123.1)
+#    Mark WAN_GW as default gateway (or leave gateway group as default).
+# 2) System > Gateways > Group  -> add "WAN_LB":
+#      Tier 1: WAN_GW   (weight 1)
+#      Tier 1: WAN2_GW  (weight 1)     <-- both Tier 1 = active/active 50/50 LB + automatic failover
+#      (For active/standby failover only: WAN_GW Tier 1, WAN2_GW Tier 2)
+#      Trigger level: Packet loss or latency  |  Distinct gateway monitoring: enabled
+# 3) System > Routes > Configuration:
+#      Destination 10.10.0.0/16  -> Gateway 10.10.10.2 (R1)     [static fallback]
+#      OR use FRR OSPF (section D) so all 8 VLAN subnets are learned dynamically.
+# 4) Firewall > NAT > Outbound: set "Hybrid outbound NAT" or "Manual":
+#      LAN 10.10.0.0/16 -> WAN_GW  (NAT address = interface WAN)
+#      LAN 10.10.0.0/16 -> WAN2_GW (NAT address = interface WAN2)
+#    (Automatic outbound NAT already maps LAN to each WAN when both gateways exist;
+#     verify two rules appear after saving the gateway group.)
+# 5) Firewall > Rules > WAN and WAN2: block everything inbound except ICMP echo
+#    for gateway monitoring (OPNsense adds this by default).
+# 6) Firewall > Rules > LAN: allow any from 10.10.10.0/24 (transit to R1),
+#    or specifically allow source 10.10.0.0/16 to any (NAT handles egress).
+#    No VPN rules needed for now.
+
+# Equivalent CLI check (via shell, option 8):
+pfctl -sr
+pfctl -sn
+route -n get 10.10.20.0
+gateway monitor status:  System > Gateways > Configuration (green = up)
+
+# =============================================================================
+# C. SNMP (Services > SNMP)
+# =============================================================================
+# LIVE STATE APPLIED: snmpd running, SNMPv2c community <SNMP_COMMUNITY> (RO),
+#   syslocation "GNS3 lab - my_company", syscontact admin@mycompany.lab,
+#   verified: snmpwalk -v2c -c <SNMP_COMMUNITY> 10.10.10.1 1.3.6.1.2.1.1.1.0
+# Optional hardening (when MON-1 is configured for v3):
+#   Enable SNMP daemon, bind to LAN (10.10.10.1) and optionally WAN2 mgmt:
+#   Community: <SNMP_COMMUNITY> (RO)
+#   SNMP v3:   user admin, auth SHA <LAB_PASSWORD>, priv AES <LAB_PASSWORD>
+#   Allowed networks / ACL: 10.10.20.0/24 (MON-1 10.10.20.100)
+# Shell verification:
+#   service snmpd status
+#   snmpwalk -v2c -c <SNMP_COMMUNITY> 10.10.10.1 1.3.6.1.2.1.1.1.0
+
+# =============================================================================
+# D. OSPF TO R1 (Plugins > os-frr > General / OSPF)
+# =============================================================================
+# Enable FRR OSPF:
+#   Router ID:       10.10.10.1
+#   Interface LAN:   Area 0.0.0.0, network type broadcast (default), cost 10
+#   Redistribute:    connected (10.10.10.0/24), static (default if needed)
+#   Passive:         WAN, WAN2, OPT1
+# R1 learns 10.10.10.0/24 and advertises default + the 8 VLAN subnets it learns
+# over the two /30 OSPF P2P links from CORE-SW1 (10.10.0.0/30) and
+# CORE-SW2 (10.10.0.4/30). R1 has two equal-cost paths to the core pair (ECMP).
+# Shell verification:
+#   vtysh -c "show ip ospf neighbor"
+#   vtysh -c "show ip route ospf"
+
+# =============================================================================
+# E. VERIFICATION / ACCEPTANCE
+# =============================================================================
+#   From R1:    ping 10.10.10.1  -> 3/3
+#               show ip ospf neighbor (FULL with OPNsense 10.10.10.1, CORE-SW1 .2, CORE-SW2 .6)
+#   From WAN:   ping -I vtnet0 192.168.122.1  -> OK
+#               ping -I vtnet1 192.168.123.1  -> OK
+#   Failover:   ifconfig vtnet0 down  -> WAN2 takes over (check pfctl -sn / route)
+#               ifconfig vtnet0 up    -> LB resumes
+#   SNMP:       snmpwalk from MON-1 (10.10.20.100)
+#   No VPN:     no IPsec / WireGuard / OpenVPN instances configured
+#
+# =============================================================================
+# F. LIVE STATE VERIFIED (2026-12-23)
+# =============================================================================
+# Interfaces:  vtnet0 WAN 192.168.122.10/24, vtnet1 WAN2 192.168.123.20/24,
+#              vtnet2 LAN 10.10.10.1/24 (R1 10.10.10.2), vtnet3 OPT1 down/unused.
+# Gateways:    WAN_GW 192.168.122.1 (default, monitor 1.1.1.1),
+#              WAN2_GW 192.168.123.1 (monitor 8.8.8.8),
+#              gateway group WAN_LB (both Tier 1, round-robin, trigger down).
+# pf:          LAN rule passes 10.10.0.0/16 with route-to WAN_LB round-robin;
+#              outbound NAT on both vtnet0 and vtnet1 for 10.10.0.0/16.
+# FRR:         ospfd running, router-id 10.10.10.1, network 10.10.10.0/24 area 0,
+#              default-information originate; FULL with R1 10.10.255.1 (10.10.10.2)
+#              and learns all 8 VLAN subnets + both /30 core links.
+# SNMP:        snmpd running, v2c <SNMP_COMMUNITY> responding on 10.10.10.1.
+# VPN:         WireGuard disabled; no IPsec/OpenVPN instances.
+# Lab caveat:  ISP2 upstream 192.168.123.1 does not answer (cloud-side down), so
+#              pf currently has only vtnet0 in the WAN_LB round-robin pool;
+#              WAN_LB automatic failover engages once ISP2's gateway answers.
+# =============================================================================
