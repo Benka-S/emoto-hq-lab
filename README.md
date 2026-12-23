@@ -53,6 +53,20 @@ All passwords, SNMP communities, and MD5 keys are sanitized with placeholders (`
   <img src="diagrams/zine-pack/05-code-ansible-arista.png" alt="Ansible VLAN DB and Arista vEOS Snippet" width="860" />
 </p>
 
+<details>
+<summary><b>View All Remaining Device Config Cards (CORE-SW2, R1/OPNsense, Dist, Access, R&D/Dev/DMZ, Arista vEOS)</b></summary>
+
+<p align="center">
+  <img src="diagrams/zine-pack/07-code-core-sw2.png" alt="CORE-SW2 Config Card" width="840" />
+  <img src="diagrams/zine-pack/08-code-r1-opnsense.png" alt="R1 and OPNsense Config Card" width="840" />
+  <img src="diagrams/zine-pack/09-code-dist-switches.png" alt="Distribution Switches Config Card" width="840" />
+  <img src="diagrams/zine-pack/10-code-acc-office-wifi.png" alt="Office and WiFi Access Switches Config Card" width="840" />
+  <img src="diagrams/zine-pack/11-code-rd-dev-dmz.png" alt="R&D Dev and DMZ Switches Config Card" width="840" />
+  <img src="diagrams/zine-pack/12-code-arista-san.png" alt="Arista vEOS SAN-BACKUP-SW1 Config Card" width="840" />
+</p>
+
+</details>
+
 ### All Sanitized Config Files ([`configs/campus/`](configs/campus/))
 - **Core & Edge:** [`OPNsense.txt`](configs/campus/OPNsense.txt) · [`R1.cfg`](configs/campus/R1.cfg) · [`CORE-SW1.cfg`](configs/campus/CORE-SW1.cfg) · [`CORE-SW2.cfg`](configs/campus/CORE-SW2.cfg)
 - **Distribution & Storage:** [`DIST-DC-SW1.cfg`](configs/campus/DIST-DC-SW1.cfg) · [`DIST-CORP-SW1.cfg`](configs/campus/DIST-CORP-SW1.cfg) · [`SAN-BACKUP-SW1.cfg`](configs/campus/SAN-BACKUP-SW1.cfg)
