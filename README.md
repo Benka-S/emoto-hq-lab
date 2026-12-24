@@ -27,7 +27,7 @@
 
 ## The Story (Why I Built This)
 
-Most student networking labs are a tangle of flat subnets and copy-pasted commands with no real operational purpose. As a **Systems & Networks Technician** without access to physical Cisco hardware, I wanted to build an environment that actually behaves like a real company headquarters — complete with **multi-vendor switching, Layer 3 redundancy, Dual-WAN failover, Infrastructure-as-Code (Ansible), centralized monitoring (Checkmk + SNMPv3), Active Directory, a hardened DMZ (WAF + SIEM), and real application hosting**.
+Most student networking labs are a tangle of flat subnets and copy-pasted commands with no real operational purpose. Building my path in **Systems, Networks & Infrastructure Security** without access to physical Cisco hardware, I wanted an environment that actually behaves like a real company headquarters — complete with **multi-vendor switching, Layer 3 redundancy, Dual-WAN failover, Infrastructure-as-Code (Ansible), centralized monitoring (Checkmk + SNMPv3), Active Directory, a hardened DMZ (WAF + SIEM), and real application hosting**.
 
 I started by building and configuring a **12-device Layer 3 Core Campus** (`my_company`) using **Cisco IOS / IOSvL2**, **Arista vEOS**, and **OPNsense 26.7**. Everything routed cleanly — until I started running real end-to-end load and connectivity tests inside `my_company`. What I discovered changed the entire roadmap of the project (see the [War Room Troubleshooting Story](#-war-room-troubleshooting-story-the-2-mbps-mystery) below).
 
